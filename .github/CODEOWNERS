@@ -1,0 +1,14 @@
+# Risk-based ownership aligned with REVIEW.md (High-risk paths)
+# Replace @YOUR_ORG/openmusic-maintainers with your GitHub organization team
+# and enable "Require review from Code Owners" in branch protection.
+/.github/CODEOWNERS                          @YOUR_ORG/openmusic-maintainers
+/.github/workflows/                          @YOUR_ORG/openmusic-maintainers
+/.github/actions/                            @YOUR_ORG/openmusic-maintainers
+/scripts/                                    @YOUR_ORG/openmusic-maintainers
+/apps/desktop/electron/                      @YOUR_ORG/openmusic-maintainers
+/apps/desktop/vite.config.ts                 @YOUR_ORG/openmusic-maintainers
+/crates/openmusic-server/src/storage*        @YOUR_ORG/openmusic-maintainers
+/crates/openmusic-server/src/engine*         @YOUR_ORG/openmusic-maintainers
+/crates/openmusic-server/src/config*         @YOUR_ORG/openmusic-maintainers
+/crates/openmusic-server/src/http*           @YOUR_ORG/openmusic-maintainers
+/services/yue2-worker/                       @YOUR_ORG/openmusic-maintainers

@@ -1,0 +1,108 @@
+name: Review & Security Gates
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  risk-tier:
+    name: Layer 5 — Risk-Based Approval Classifier
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Classify PR risk tier from changed files (base-branch classifier, NUL-delimited)
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          CLASSIFIER="$(mktemp)"
+          trap 'rm -f "$CLASSIFIER"' EXIT
+          if git cat-file -e "${BASE_SHA}:scripts/risk-classify.py" 2>/dev/null; then
+            git show "${BASE_SHA}:scripts/risk-classify.py" > "$CLASSIFIER"
+          else
+            cp scripts/risk-classify.py "$CLASSIFIER"
+          fi
+          git -c core.quotePath=false diff -z --no-renames --name-only "$BASE_SHA" "$HEAD_SHA" \
+            | python3 "$CLASSIFIER" --stdin --nul
+          TIER="$(git -c core.quotePath=false diff -z --no-renames --name-only "$BASE_SHA" "$HEAD_SHA" \
+            | python3 "$CLASSIFIER" --stdin --nul --json \
+            | python3 -c 'import json,sys; print(json.load(sys.stdin)["tier"])')"
+          echo "risk_tier=$TIER" >> "$GITHUB_STEP_SUMMARY"
+
+  security-audit:
+    name: Layer 3 — Static Security & Hardening Audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify Electron files exist and have no insecure BrowserWindow flags
+        run: |
+          set -euo pipefail
+          test -d apps/desktop/electron
+          test -n "$(find apps/desktop/electron -name '*.ts' -print -quit)"
+          set +e
+          grep -rnE "nodeIntegration\s*:\s*true|contextIsolation\s*:\s*false|sandbox\s*:\s*false" apps/desktop/electron/
+          RC=$?
+          set -e
+          if [[ "$RC" -eq 0 ]]; then
+            echo "ERROR: Insecure Electron BrowserWindow configuration detected" >&2
+            exit 1
+          elif [[ "$RC" -ne 1 ]]; then
+            echo "ERROR: grep failed with exit code $RC" >&2
+            exit "$RC"
+          fi
+      - name: Verify Rust server enforces deny(clippy::unwrap_used, clippy::expect_used)
+        run: |
+          set -euo pipefail
+          grep -q 'deny(clippy::unwrap_used, clippy::expect_used)' crates/openmusic-server/src/lib.rs
+          grep -q 'deny(clippy::unwrap_used, clippy::expect_used)' crates/openmusic-server/src/main.rs
+      - name: Verify workflow files have no untrusted GitHub expression interpolation
+        run: |
+          set -euo pipefail
+          test -d .github/workflows
+          test -n "$(find .github/workflows -name '*.yml' -print -quit)"
+          set +e
+          grep -rnE '\$\{\{[^}]*(github\.head_ref|github\.event\.(pull_request\.(title|body|head\.ref)|issue\.(title|body)|comment\.body|review\.body|head_commit\.message))' .github/workflows/
+          RC=$?
+          set -e
+          if [[ "$RC" -eq 0 ]]; then
+            echo "ERROR: Potential workflow expression injection detected" >&2
+            exit 1
+          elif [[ "$RC" -ne 1 ]]; then
+            echo "ERROR: grep failed with exit code $RC" >&2
+            exit "$RC"
+          fi
+      - name: Verify Python worker has no unsafe shell invocations
+        run: |
+          set -euo pipefail
+          test -d services/yue2-worker/openmusic_yue2_worker
+          test -n "$(find services/yue2-worker/openmusic_yue2_worker -name '*.py' -print -quit)"
+          set +e
+          grep -rnE "shell\s*=\s*True|os\.system\(" services/yue2-worker/openmusic_yue2_worker/
+          RC=$?
+          set -e
+          if [[ "$RC" -eq 0 ]]; then
+            echo "ERROR: Unsafe shell invocation detected in Python worker" >&2
+            exit 1
+          elif [[ "$RC" -ne 1 ]]; then
+            echo "ERROR: grep failed with exit code $RC" >&2
+            exit "$RC"
+          fi
+
+  ai-review-contract:
+    name: Layer 2 — Verify REVIEW.md & AGENTS.md Presence
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ensure review & agent contracts exist
+        run: |
+          test -s AGENTS.md
+          test -s REVIEW.md
+          test -s docs/api-contract.md
+          echo "AI Review contract ready. Configure ANTHROPIC_API_KEY / Claude Code Review app to enable automated PR findings per REVIEW.md." >> "$GITHUB_STEP_SUMMARY"
