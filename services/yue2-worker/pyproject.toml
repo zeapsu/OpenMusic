@@ -1,0 +1,65 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "openmusic-yue2-worker"
+version = "0.1.0"
+description = "OpenMusic inference worker for m-a-p/YuE2-3B (FastAPI), with a zero-GPU mock mode"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "fastapi",
+    "uvicorn[standard]",
+    "pydantic>=2.0",
+]
+
+[project.optional-dependencies]
+# Real inference on a 24 GB NVIDIA GPU. The `yue2_infer` wheel is published in the
+# m-a-p/YuE2-3B model repo and is installed separately with --no-deps (see README /
+# Dockerfile.cuda). These pins mirror its Requires-Dist (yue2_infer 0.1.5) so that uv.lock is
+# the single source of truth for the GPU stack; update both together when bumping the wheel.
+# `transformers` also serves m-a-p/SheetSage2 (loaded lazily for /cover/transcribe).
+cuda = [
+    "torch==2.10.0",
+    "transformers==4.57.6",
+    "huggingface-hub==0.36.2",
+    "safetensors==0.7.0",
+    "tiktoken==0.12.0",
+    "numpy==2.2.6",
+    "soundfile==0.13.1",
+    "accelerate==1.13.0",
+]
+# Native Apple Silicon inference (--mode mlx): quantized YuE2-3B via the pure-MLX
+# `ahmadw/YuE2-3B-MLX` pipeline (no PyTorch). `mlx` is only resolved on arm64 macOS, so Linux and
+# CI (`uv sync --extra dev`) never try to install it; the other pins are pure-Python or wheels
+# available everywhere. The pipeline code itself is downloaded at runtime from a pinned revision.
+mlx = [
+    "mlx>=0.22; sys_platform == 'darwin' and platform_machine == 'arm64'",
+    "numpy>=1.26",
+    "tiktoken>=0.8",
+    "huggingface-hub>=0.28",
+    "soundfile>=0.12",
+]
+dev = [
+    "pytest",
+    "httpx",
+    "ruff",
+    "soundfile",  # FLAC fixtures for the compact-audio tests
+]
+
+[project.scripts]
+openmusic-yue2-worker = "openmusic_yue2_worker.__main__:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["openmusic_yue2_worker"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]

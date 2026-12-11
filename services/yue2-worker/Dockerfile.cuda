@@ -1,0 +1,76 @@
+# OpenMusic YuE2 worker, CUDA 12.x. Needs an NVIDIA GPU with 24 GB VRAM at run time.
+#   docker build -f Dockerfile.cuda -t openmusic-yue2-worker .
+#   docker run --gpus all -p 127.0.0.1:8790:8790 \
+#     -v hf-cache:/home/worker/.cache/huggingface openmusic-yue2-worker
+#
+# Supply-chain pinning. Python dependencies come from uv.lock (`uv sync --frozen`), so the build
+# fails rather than silently re-resolving. The yue2_infer wheel is downloaded from the
+# m-a-p/YuE2-3B model repo, which is mutable, so pin it with the build args below:
+#   YUE2_MODEL_REVISION  git commit of m-a-p/YuE2-3B to download the wheel from
+#   YUE2_WHEEL_SHA256    expected SHA-256 of the wheel; the build FAILS on a mismatch
+# Both are optional, but an unset YUE2_WHEEL_SHA256 means the wheel is installed UNVERIFIED
+# (a warning is printed). Values checked on 2026-11-29 for yue2_infer 0.1.5:
+#   --build-arg YUE2_MODEL_REVISION=8f24312f187763b9854adeec87e437e2b03bbff1
+#   --build-arg YUE2_WHEEL_SHA256=8801e2c0d969db02df78d2994150b4ccd86077d87c24fdb8509b1f6f31462641
+# Compute a hash yourself with `sha256sum yue2_infer-0.1.5-py3-none-any.whl`.
+FROM nvidia/cuda:12.4.1-cudnn-runtime-ubuntu22.04
+
+ARG YUE2_WHEEL_FILE=yue2_infer-0.1.5-py3-none-any.whl
+ARG YUE2_MODEL_REVISION=""
+ARG YUE2_WHEEL_SHA256=""
+ARG UV_VERSION=0.11.24
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    PIP_NO_CACHE_DIR=1 \
+    PYTHONUNBUFFERED=1 \
+    HF_HUB_DISABLE_TELEMETRY=1 \
+    UV_NO_CACHE=1 \
+    UV_PROJECT_ENVIRONMENT=/opt/venv \
+    UV_PYTHON=/opt/venv/bin/python
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends python3 python3-pip python3-venv libsndfile1 ffmpeg \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN useradd --create-home --uid 1000 worker
+WORKDIR /app
+RUN python3 -m venv /opt/venv && chown -R worker:worker /opt/venv /app
+ENV PATH="/opt/venv/bin:$PATH"
+
+USER worker
+
+# 1. Locked dependencies (torch, transformers, ... pinned in uv.lock) without the project itself,
+#    so this layer is cached until pyproject.toml / uv.lock change.
+RUN pip install "uv==${UV_VERSION}"
+COPY --chown=worker:worker pyproject.toml uv.lock README.md ./
+RUN uv sync --frozen --no-dev --extra cuda --no-install-project
+
+# 2. The worker itself, still from the lock.
+COPY --chown=worker:worker openmusic_yue2_worker ./openmusic_yue2_worker
+RUN uv sync --frozen --no-dev --extra cuda
+
+# 3. The yue2_infer wheel (published inside the m-a-p/YuE2-3B model repo). Its dependencies are
+#    already installed from uv.lock, so it goes in with --no-deps. The hash is enforced when set.
+#    Keep this step AFTER the `uv sync` layers: an exact sync removes packages not in uv.lock.
+#    Model weights are NOT baked into the image; they download on first start into HF_HOME.
+RUN set -eu; \
+    if [ -n "${YUE2_WHEEL_SHA256}" ] && ! printf '%s' "${YUE2_WHEEL_SHA256}" | grep -Eq '^[0-9a-fA-F]{64}$'; then \
+        echo "YUE2_WHEEL_SHA256 must be 64 hex characters" >&2; exit 1; \
+    fi; \
+    if [ -n "${YUE2_MODEL_REVISION}" ]; then rev="--revision ${YUE2_MODEL_REVISION}"; else rev=""; fi; \
+    hf download m-a-p/YuE2-3B "${YUE2_WHEEL_FILE}" ${rev} --local-dir /tmp/yue2-wheels; \
+    if [ -n "${YUE2_WHEEL_SHA256}" ]; then \
+        echo "${YUE2_WHEEL_SHA256}  /tmp/yue2-wheels/${YUE2_WHEEL_FILE}" | sha256sum --check --strict -; \
+    else \
+        echo "WARNING: YUE2_WHEEL_SHA256 not set; installing ${YUE2_WHEEL_FILE} without hash verification" >&2; \
+    fi; \
+    uv pip install --no-deps "/tmp/yue2-wheels/${YUE2_WHEEL_FILE}"; \
+    rm -rf /tmp/yue2-wheels
+
+ENV YUE2_WORKER_MODE=cuda
+EXPOSE 8790
+# Bind 0.0.0.0 inside the container; restrict exposure with `-p 127.0.0.1:8790:8790`.
+# The worker rejects any Host header other than localhost / 127.0.0.1 / [::1] / the bind host
+# (DNS-rebinding protection). Reaching it by another name, e.g. a Docker network service name,
+# needs `--allowed-host <name>` (or -e YUE2_ALLOWED_HOSTS=<name>).
+CMD ["python", "-m", "openmusic_yue2_worker", "--host", "0.0.0.0", "--port", "8790"]
