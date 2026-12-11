@@ -147,7 +147,7 @@ The worker has no authentication, so keep it on a private network.
 
 ## Limitations and current status
 
-- **Apple Silicon (MLX):** tested on a 16 GB MacBook Air. It currently produces short clips of about 12–36 seconds, not full-length songs.
+- **Apple Silicon (MLX):** tested on a 16 GB MacBook Air. Observed outputs vary with prompt length and settings—from short ~12–36 second clips up to ~1–2 minute tracks (58 s, 76 s, and 113 s measured on the default `8bit` variant; `4bit` uses less memory at 3.4 GB vs. 4.2 GB). Generation is slow on 16 GB Macs and does not reliably produce full multi-minute songs.
 - **NVIDIA CUDA:** not yet tested on a real NVIDIA GPU. The worker has only been exercised against a fake pipeline, and CI does not build the Docker image.
 - **Cover:** takes an ABC melody, not an audio file. The worker has an audio-to-melody endpoint (SheetSage2), but it works only in CUDA mode, is untested on a GPU, and the studio does not use it.
 - **Zero-GPU preview:** a synthesizer for trying the workflows, not a music model.
