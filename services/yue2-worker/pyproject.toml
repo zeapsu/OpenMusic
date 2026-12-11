@@ -21,14 +21,14 @@ dependencies = [
 # the single source of truth for the GPU stack; update both together when bumping the wheel.
 # `transformers` also serves m-a-p/SheetSage2 (loaded lazily for /cover/transcribe).
 cuda = [
-    "torch==2.10.0",
+    "torch==2.13.0",
     "transformers==4.57.6",
     "huggingface-hub==0.36.2",
     "safetensors==0.7.0",
     "tiktoken==0.12.0",
     "numpy==2.2.6",
     "soundfile==0.13.1",
-    "accelerate==1.13.0",
+    "accelerate==1.15.0",
 ]
 # Native Apple Silicon inference (--mode mlx): quantized YuE2-3B via the pure-MLX
 # `ahmadw/YuE2-3B-MLX` pipeline (no PyTorch). `mlx` is only resolved on arm64 macOS, so Linux and
