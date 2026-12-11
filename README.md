@@ -1,70 +1,158 @@
-<img src="assets/icon.svg" width="64" height="64" alt="">
+<img src="assets/icon.svg" width="64" height="64" alt="OpenMusic icon">
 
 # OpenMusic
 
-An open-source, Suno-style music generation studio powered by **[m-a-p/YuE2-3B](https://huggingface.co/m-a-p/YuE2-3B)** (`YuE2-3B` + `YuE2-Vae`), built around **symbolic planning, editable ABC scores, and versioned agentic editing**.
+OpenMusic is a local, open-source music generation studio in the style of Suno, built around [`m-a-p/YuE2-3B`](https://huggingface.co/m-a-p/YuE2-3B) and its symbolic planning. Each song has an editable ABC score (melody and chords) next to its audio. Every edit creates a new version in a lineage tree, which you can compare with earlier versions and branch again.
 
-## Architecture (Pilot Stack)
+It supports three workflows:
 
-See [docs/adr/0001-pilot-stack.md](docs/adr/0001-pilot-stack.md) for the pilot stack rationale (Axum Rust + Electron/Effect v4 vs. Zed GPUI and `@effect/ui`) and [docs/api-contract.md](docs/api-contract.md) for the wire contract.
+- **Create.** Write a style prompt and lyrics, and choose how much the model plans first (`cot`): `full` plans melody and chords, `melody` plans the melody only, and `off` skips the score.
+- **Cover.** Paste an ABC melody, and OpenMusic generates a new arrangement that follows it (`cot="melody"`).
+- **Edit / Branch.** Change the ABC score, style or lyrics of any version to create a child version. You can add an edit instruction such as "transpose +2" or "+16 BPM". A deterministic, rule-based score planner applies it; no language model is involved.
 
-- **`crates/openmusic-core`** — Pure-Rust domain models, panic-free ABC notation parser/validator, symbolic planner & agentic score transformer, and deterministic 48 kHz stereo DSP WAV synthesizer + waveform peak extractor.
-- **`crates/openmusic-server`** — Axum 0.8 REST + SSE server, SQLite (`rusqlite` WAL) persistence, HTTP Range audio streaming, version lineage, and pluggable `InferenceEngine` (`synth` zero-GPU preview or `yue2` remote/local CUDA worker).
-- **`services/yue2-worker`** — Python FastAPI inference sidecar wrapping `YuE2Pipeline` (`m-a-p/YuE2-3B` + `m-a-p/YuE2-Vae`) with `--mode mock` for non-GPU development and `Dockerfile.cuda` for 24 GB NVIDIA GPUs.
-- **`apps/desktop`** — Electron + Vite + React 19 + TypeScript + **Effect v4** (`Schema`-validated API & SSE client) studio UI with interactive Canvas waveform scrubbing, editable ABC score studio, chord progression timeline, version lineage tree, and A/B version comparison.
+OpenMusic runs on your own machine and ships no model weights. The YuE2 paths download them on first use.
 
-## Quick Start (Zero-GPU Local Studio)
+## Requirements
 
-### 1. Start the Axum Rust Backend
-```bash
-cargo run --bin openmusic-server
-# Listens on http://127.0.0.1:8787 (synth preview engine enabled by default)
-```
+Choose one of three ways to run it:
 
-### 2. Start the Studio UI (Web or Electron)
-```bash
-cd apps/desktop
-bun install
-bun run dev        # Web studio on http://127.0.0.1:5173
-# or:
-bun run build && bun run build:electron && bun run desktop
-```
+| Path | What it runs | Requirements |
+|---|---|---|
+| **Apple Silicon (MLX)** | Quantized YuE2-3B ([`ahmadw/YuE2-3B-MLX`](https://huggingface.co/ahmadw/YuE2-3B-MLX)) on the Mac GPU | Apple Silicon Mac with 16 GB unified memory (the tested configuration), macOS 14 or later, Xcode Command Line Tools, Rust, [uv](https://docs.astral.sh/uv/), [Bun](https://bun.sh), and network access on first run |
+| **Zero-GPU preview** | A deterministic Rust synthesizer that renders the ABC score to audio. It is instrumental only: no vocals and no model. | macOS or Linux, Rust, Bun |
+| **NVIDIA CUDA** | Full `m-a-p/YuE2-3B` + `m-a-p/YuE2-Vae` | Linux, an NVIDIA GPU with 24 GB VRAM, CUDA 12.x drivers, and either Docker with GPU support or Python 3.10+ with uv; plus Rust and Bun for the server and studio |
 
-### 3. Run Real Quantized `YuE2-3B` Locally on Apple Silicon (M1–M5, 16 GB+ Mac via MLX)
+Rust means a current stable toolchain from [rustup](https://rustup.rs). The locked dependencies need Rust 1.89 or later.
 
-**Install `/Applications/OpenMusic.app` + `openmusic` CLI (one-time setup):**
+## Install
+
+Clone this repository, then run the commands below from its root.
+
+### Apple Silicon (MLX)
+
 ```bash
 ./scripts/install-macos-app.sh
 ```
-- **macOS App**: Open **`OpenMusic`** from `/Applications` or Spotlight — Electron automatically starts and supervises both the MLX YuE2-3B worker (`8bit`, cached at `~/.cache/openmusic/YuE2-3B-MLX/`) and `openmusic-server`, persists songs in `~/Library/Application Support/OpenMusic/data`, and stops both cleanly on `Cmd+Q`.
-- **Terminal CLI**: Run `openmusic` from anywhere (symlinked to `~/.local/bin/openmusic`) to start both servers and open the Studio in your browser, or `openmusic --desktop` for the Electron window:
+
+The script does five things:
+
+1. It builds `openmusic-server` in release mode.
+2. It creates the worker's Python 3.12 environment with the MLX extras.
+3. It builds the studio UI and the Electron shell.
+4. It installs `/Applications/OpenMusic.app`.
+5. It links the `openmusic` command to `~/.local/bin/openmusic`.
+
+Make sure `~/.local/bin` is on your `PATH`.
+
+The app and the command both run from this checkout, so don't move or delete it. After you pull changes, run the install script again. The launcher reuses existing builds instead of rebuilding them.
+
+### Zero-GPU preview
+
 ```bash
-openmusic
-# Optional: faster 16-step drafts or lighter 4bit variant (3.4 GB)
+cd apps/desktop
+bun install
+```
+
+The server is built the first time you run it with `cargo run`.
+
+### NVIDIA CUDA
+
+The CUDA worker needs a separately installed inference wheel, pinned by revision and SHA-256. To install it without Docker, follow the steps in [services/yue2-worker/README.md](services/yue2-worker/README.md#cuda-mode-real-yue2-3b). The Docker image does the same steps for you:
+
+```bash
+cd services/yue2-worker
+docker build -f Dockerfile.cuda -t openmusic-yue2-worker \
+  --build-arg YUE2_MODEL_REVISION=8f24312f187763b9854adeec87e437e2b03bbff1 \
+  --build-arg YUE2_WHEEL_SHA256=8801e2c0d969db02df78d2994150b4ccd86077d87c24fdb8509b1f6f31462641 .
+```
+
+Install the studio as in the zero-GPU path: `cd apps/desktop && bun install`.
+
+## Quick Start
+
+### Apple Silicon (MLX)
+
+**App.** Open **OpenMusic** from Applications or Spotlight. It starts the MLX worker and `openmusic-server` on free local ports. Quitting with Cmd+Q stops both; closing the window does not quit the app.
+
+- Songs: `~/Library/Application Support/OpenMusic/data`
+- Logs: `~/Library/Logs/OpenMusic/openmusic.log`
+
+**Terminal.**
+
+```bash
+openmusic              # worker on 127.0.0.1:8790, studio on http://127.0.0.1:8787, opened in your browser
+openmusic --no-open    # same, without opening a browser tab
+openmusic --desktop    # Electron window instead (free local ports)
+```
+
+Plain `openmusic` stores songs in `data/` inside this checkout. `openmusic --desktop` uses the same folder as the app. If the default ports are taken, set `OPENMUSIC_PORT` or `OPENMUSIC_WORKER_PORT`.
+
+**First start.** The worker downloads the chosen variant from a pinned revision into `~/.cache/openmusic/YuE2-3B-MLX`. Later starts use that cache. The worker accepts no requests until the download and model load finish:
+
+- `openmusic` gives up after about 10 minutes of waiting. If your connection is slow, run it again; a completed download stays cached.
+- The app opens its window right away, but generation fails until the worker is ready. Check the log if it does.
+
+**MLX options.** These environment variables apply when you start with `openmusic`. The app opened from Finder or Spotlight always uses the defaults.
+
+| Variable | Default | Values |
+|---|---|---|
+| `YUE2_MLX_VARIANT` | `8bit` (4.2 GB) | `8bit`, `4bit` (3.4 GB), `bf16` (7.0 GB) |
+| `YUE2_MLX_STEPS` | the model's own (32 flow-matching steps) | 1–128; fewer steps give faster drafts |
+| `YUE2_MLX_MAX_TOKENS` | the model's own (9000) | 25–9000 codec frames of 40 ms each; caps song length |
+
+```bash
 YUE2_MLX_VARIANT=4bit YUE2_MLX_STEPS=16 openmusic
 ```
 
-### 4. Connect Real `m-a-p/YuE2-3B` Inference on an NVIDIA 24 GB CUDA GPU
-```bash
-# On GPU host (or locally with --mode mock):
-cd services/yue2-worker
-uv run python -m openmusic_yue2_worker --host 127.0.0.1 --port 8790 --mode cuda
+### Zero-GPU preview
 
-# Point Axum backend at the YuE2 worker:
+This path needs no GPU and no model. The server renders each ABC score with a built-in synthesizer, so you can try every workflow. The audio is an instrumental sketch whose length follows the score, not YuE2 output.
+
+```bash
+cargo run --bin openmusic-server      # API on http://127.0.0.1:8787, data in ./data
+```
+
+In a second terminal:
+
+```bash
+cd apps/desktop
+bun run dev        # studio on http://127.0.0.1:5173
+# or, for the Electron window:
+bun run desktop
+```
+
+### NVIDIA CUDA
+
+Start the worker, then point the server at it:
+
+```bash
+docker run --gpus all -p 127.0.0.1:8790:8790 \
+  -v hf-cache:/home/worker/.cache/huggingface openmusic-yue2-worker
+
 OPENMUSIC_ENGINE=yue2 OPENMUSIC_YUE2_URL=http://127.0.0.1:8790 cargo run --bin openmusic-server
 ```
 
-## Verification & CI/CD
+Then start the studio as in the zero-GPU path (`cd apps/desktop && bun run dev`). The model weights download into the mounted Hugging Face cache on the first start.
 
-OpenMusic follows a layered verification workflow inspired by [Anthropic's code review pipeline](https://claude.dev/blog/solving-code-review-at-anthropic/) (see [AGENTS.md](AGENTS.md) and [REVIEW.md](REVIEW.md)):
+By default the server accepts only a loopback worker URL. For a worker on another host:
 
-```bash
-# Run Layer 1 verification (Rust fmt/clippy/test + Python ruff/pytest + TS typecheck/test/build)
-./scripts/verify.sh
+- On the server, also set `OPENMUSIC_ALLOW_REMOTE_YUE2=1`.
+- On the worker, allow the hostname you reach it by, with `--allowed-host NAME` or `YUE2_ALLOWED_HOSTS`.
 
-# Include live full-stack Playwright E2E against Axum server
-./scripts/verify.sh --e2e
+The worker has no authentication, so keep it on a private network.
 
-# Classify changed files by risk tier
-python3 scripts/risk-classify.py AGENTS.md crates/openmusic-server/src/storage.rs
-```
+## Limitations and current status
+
+- **Apple Silicon (MLX):** tested on a 16 GB MacBook Air. It currently produces short clips of about 12–36 seconds, not full-length songs.
+- **NVIDIA CUDA:** not yet tested on a real NVIDIA GPU. The worker has only been exercised against a fake pipeline, and CI does not build the Docker image.
+- **Cover:** takes an ABC melody, not an audio file. The worker has an audio-to-melody endpoint (SheetSage2), but it works only in CUDA mode, is untested on a GPU, and the studio does not use it.
+- **Zero-GPU preview:** a synthesizer for trying the workflows, not a music model.
+- **Scope:** a single-user local studio. There is no multi-user authentication or cloud hosting, and no model weights are bundled.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for architecture, development setup, testing, verification and contribution guidelines.
+
+## License
+
+MIT, as declared in [`Cargo.toml`](Cargo.toml).
