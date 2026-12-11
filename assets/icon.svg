@@ -1,4 +1,22 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#e11d48"/>
-  <text x="32" y="32" dy="0.35em" text-anchor="middle" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="32" font-weight="600" fill="#ffffff">O</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="tile" x1="54" y1="32" x2="420" y2="485" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#262329"/>
+      <stop offset="0.55" stop-color="#101013"/>
+      <stop offset="1" stop-color="#0a0a0c"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="124" y1="26" x2="365" y2="486" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#49414a"/>
+      <stop offset="1" stop-color="#1d1c23"/>
+    </linearGradient>
+    <linearGradient id="ember" x1="160" y1="112" x2="298" y2="407" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#ff8f5c"/>
+      <stop offset="1" stop-color="#e8643a"/>
+    </linearGradient>
+  </defs>
+  <rect x="26" y="26" width="460" height="460" rx="112" fill="url(#tile)" stroke="url(#rim)" stroke-width="4"/>
+  <g fill="none" stroke-linecap="round">
+    <path d="M 363 163 A 145 145 0 1 0 363 349" stroke="url(#ember)" stroke-width="36"/>
+    <path d="M 161 256 H 183 C 205 256 208 211 224 211 S 239 301 257 301 S 274 239 292 239 C 305 239 309 256 325 256 H 411" stroke="#4ddcf0" stroke-width="30"/>
+  </g>
 </svg>

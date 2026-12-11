@@ -1,7 +1,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
-import { app, BrowserWindow, dialog, session } from "electron";
+import { app, BrowserWindow, dialog, nativeImage, type NativeImage, session } from "electron";
 import {
   allocateLoopbackPort,
   apiUrlFromEnv,
@@ -108,7 +108,7 @@ const stopChild = (child: ChildProcess): Promise<void> =>
     child.kill("SIGTERM");
   });
 
-const createWindow = (origin: string, apiUrl: URL): void => {
+const createWindow = (origin: string, apiUrl: URL, icon: NativeImage | undefined): void => {
   if (quitting) return;
   const window = new BrowserWindow({
     width: 1480,
@@ -118,6 +118,7 @@ const createWindow = (origin: string, apiUrl: URL): void => {
     show: false,
     backgroundColor: "#0a0a0c",
     title: "OpenMusic Studio",
+    icon,
     webPreferences: secureWebPreferences({
       preload: path.join(__dirname, "preload.cjs"),
       apiOrigin: apiUrl.origin,
@@ -161,9 +162,13 @@ const start = async (): Promise<void> => {
   const origin = devUrl?.origin ?? (await startStaticServer(path.join(appRoot, "dist"))).origin;
   if (quitting) return;
   rendererOrigin = origin;
-  createWindow(origin, apiUrl);
+  let icon = nativeImage.createFromPath(path.join(appRoot, "dist", "icon.png"));
+  if (icon.isEmpty()) icon = nativeImage.createFromPath(path.join(appRoot, "public", "icon.png"));
+  const windowIcon = !icon.isEmpty() ? icon : undefined;
+  if (process.platform === "darwin" && windowIcon !== undefined) app.dock?.setIcon(windowIcon);
+  createWindow(origin, apiUrl, windowIcon);
   app.on("activate", () => {
-    if (!quitting && BrowserWindow.getAllWindows().length === 0) createWindow(origin, apiUrl);
+    if (!quitting && BrowserWindow.getAllWindows().length === 0) createWindow(origin, apiUrl, windowIcon);
   });
 };
 

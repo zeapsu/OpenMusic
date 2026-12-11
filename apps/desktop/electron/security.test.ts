@@ -122,6 +122,9 @@ describe("main process", () => {
   it("creates its window with these preferences and guards every webContents", async () => {
     const appEvents = new EventEmitter();
     const session = fakeSession();
+    const icon = { isEmpty: () => false };
+    const createFromPath = vi.fn().mockReturnValueOnce({ isEmpty: () => true }).mockReturnValue(icon);
+    const setIcon = vi.fn();
     const windowOptions = vi.fn();
     const loadURL = vi.fn((_url: string) => Promise.resolve());
     const showErrorBox = vi.fn();
@@ -135,6 +138,7 @@ describe("main process", () => {
     }
     vi.doMock("electron", () => ({
       app: {
+        dock: { setIcon },
         on: appEvents.on.bind(appEvents),
         getVersion: () => "0.1.0",
         getPath: () => "/tmp",
@@ -144,6 +148,7 @@ describe("main process", () => {
       },
       BrowserWindow,
       dialog: { showErrorBox },
+      nativeImage: { createFromPath },
       session: { defaultSession: session },
     }));
     vi.doMock("./staticServer", () => ({ startStaticServer: () => Promise.resolve({ origin: ORIGIN }) }));
@@ -155,7 +160,12 @@ describe("main process", () => {
     await import("./main");
     await vi.waitFor(() => expect(loadURL).toHaveBeenCalledExactlyOnceWith(`${ORIGIN}/`));
     expect(showErrorBox).not.toHaveBeenCalled();
+    expect(createFromPath).toHaveBeenNthCalledWith(1, expect.stringMatching(/[/\\]dist[/\\]icon\.png$/));
+    expect(createFromPath).toHaveBeenNthCalledWith(2, expect.stringMatching(/[/\\]public[/\\]icon\.png$/));
+    if (process.platform === "darwin") expect(setIcon).toHaveBeenCalledExactlyOnceWith(icon);
+    else expect(setIcon).not.toHaveBeenCalled();
     expect(windowOptions.mock.calls[0]?.[0]).toMatchObject({
+      icon,
       webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true },
     });
     expectPermissionsDenied(session);
@@ -283,6 +293,7 @@ describe("electron MLX launcher config", () => {
       },
       BrowserWindow,
       dialog: { showErrorBox: vi.fn() },
+      nativeImage: { createFromPath: () => ({ isEmpty: () => true }) },
       session: { defaultSession: session },
     }));
     vi.doMock("node:child_process", () => ({ spawn: vi.fn(() => fakeChild) }));
