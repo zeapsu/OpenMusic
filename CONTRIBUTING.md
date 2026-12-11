@@ -114,7 +114,7 @@ GitHub Actions run two workflows on pull requests to `main`:
   - It runs static checks for insecure Electron flags, a missing `deny(clippy::unwrap_used, clippy::expect_used)`, GitHub expression injection in workflows, and shell calls in the worker.
   - It checks that `AGENTS.md`, `REVIEW.md` and `docs/api-contract.md` exist.
 
-[`.github/CODEOWNERS`](.github/CODEOWNERS) still uses the placeholder team `@YOUR_ORG/openmusic-maintainers`. Replace it before you enable code-owner review in branch protection.
+[`.github/CODEOWNERS`](.github/CODEOWNERS) assigns high-risk paths and the worker to `@zeapsu` for code-owner review when branch protection is enabled.
 
 Before merging a significant change, get two independent reviews in fresh contexts: one for bugs and correctness, one for security and architecture. [REVIEW.md](REVIEW.md) defines the review format, severity tags (`Important`, `Nit`, `Pre-existing`) and the limit of three review-fix rounds. [AGENTS.md](AGENTS.md) describes the full layered process.
 

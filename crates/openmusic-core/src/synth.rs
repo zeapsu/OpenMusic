@@ -272,7 +272,9 @@ mod tests {
         );
         assert!(
             wav[44..]
-                .chunks_exact(4)
+                .as_chunks::<4>()
+                .0
+                .iter()
                 .any(|frame| frame[..2] != frame[2..])
         );
         assert_eq!(audio.waveform.len(), 128);
