@@ -7,7 +7,7 @@ name = "openmusic-yue2-worker"
 version = "0.1.0"
 description = "OpenMusic inference worker for m-a-p/YuE2-3B (FastAPI), with a zero-GPU mock mode"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = [
     "fastapi",
     "uvicorn[standard]",
@@ -51,6 +51,12 @@ dev = [
 [project.scripts]
 openmusic-yue2-worker = "openmusic_yue2_worker.__main__:main"
 
+[tool.uv]
+# Security floors for transitive dependencies, so a re-lock cannot fall back to a vulnerable
+# release. filelock >= 4.3.0 fixes the GHSA advisories filed against earlier releases; it needs
+# Python >= 3.11, hence requires-python >= 3.11 (Python 3.10 reached end of life in October 2026).
+constraint-dependencies = ["filelock>=4.3.0"]
+
 [tool.hatch.build.targets.wheel]
 packages = ["openmusic_yue2_worker"]
 
@@ -59,7 +65,7 @@ testpaths = ["tests"]
 
 [tool.ruff]
 line-length = 100
-target-version = "py310"
+target-version = "py311"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]

@@ -33,7 +33,7 @@ Default bind address is `127.0.0.1:8790`. The worker has no authentication, so k
 
 ## Mock mode (local dev / CI, no GPU)
 
-Needs only Python >= 3.10. `torch` and `yue2` are never imported.
+Needs only Python >= 3.11. `torch` and `yue2` are never imported.
 
 ```bash
 cd services/yue2-worker
@@ -67,7 +67,7 @@ uv run --locked --extra dev ruff check .
 ## MLX mode (Apple Silicon, quantized YuE2-3B)
 
 Runs [`ahmadw/YuE2-3B-MLX`](https://huggingface.co/ahmadw/YuE2-3B-MLX) natively on the Apple GPU:
-no PyTorch, no CUDA. Needs an Apple Silicon Mac (arm64 macOS) and Python >= 3.10.
+no PyTorch, no CUDA. Needs an Apple Silicon Mac (arm64 macOS) and Python >= 3.11.
 
 ```bash
 cd services/yue2-worker
@@ -114,7 +114,7 @@ which also bounds generation time and memory.
 
 ## CUDA mode (real YuE2-3B)
 
-Requirements: Linux with an NVIDIA GPU with 24 GB VRAM, CUDA 12.x drivers, Python >= 3.10.
+Requirements: Linux with an NVIDIA GPU with 24 GB VRAM, CUDA 12.x drivers, Python >= 3.11.
 
 ```bash
 cd services/yue2-worker

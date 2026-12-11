@@ -24,7 +24,7 @@ Choose one of three ways to run it:
 |---|---|---|
 | **Apple Silicon (MLX)** | Quantized YuE2-3B ([`ahmadw/YuE2-3B-MLX`](https://huggingface.co/ahmadw/YuE2-3B-MLX)) on the Mac GPU | Apple Silicon Mac with 16 GB unified memory (the tested configuration), macOS 14 or later, Xcode Command Line Tools, Rust, [uv](https://docs.astral.sh/uv/), [Bun](https://bun.sh), and network access on first run |
 | **Zero-GPU preview** | A deterministic Rust synthesizer that renders the ABC score to audio. It is instrumental only: no vocals and no model. | macOS or Linux, Rust, Bun |
-| **NVIDIA CUDA** | Full `m-a-p/YuE2-3B` + `m-a-p/YuE2-Vae` | Linux, an NVIDIA GPU with 24 GB VRAM, CUDA 12.x drivers, and either Docker with GPU support or Python 3.10+ with uv; plus Rust and Bun for the server and studio |
+| **NVIDIA CUDA** | Full `m-a-p/YuE2-3B` + `m-a-p/YuE2-Vae` | Linux, an NVIDIA GPU with 24 GB VRAM, CUDA 12.x drivers, and either Docker with GPU support or Python 3.11+ with uv; plus Rust and Bun for the server and studio |
 
 Rust means a current stable toolchain from [rustup](https://rustup.rs). The locked dependencies need Rust 1.89 or later.
 

@@ -16,7 +16,7 @@ OpenMusic is split into four decoupled layers communicating over local HTTP:
 |---|---|---|---|
 | Domain & DSP core | `crates/openmusic-core` | Rust (edition 2024) | Domain types, panic-free ABC notation parser/validator/chord extractor, deterministic rule-based score planner (transposition, reharmonization, tempo edits), 48 kHz stereo WAV synthesizer, waveform peak extraction |
 | Backend server | `crates/openmusic-server` | Rust, Axum 0.8, SQLite (`rusqlite` WAL) | REST API under `/api/v1`, SSE job progress streaming, HTTP Range audio streaming, version lineage tree, pluggable `InferenceEngine` (`synth` preview or `yue2` worker) |
-| Inference worker | `services/yue2-worker` | Python 3.10+, FastAPI | Wraps `YuE2Pipeline` in three modes: `mock` (no GPU), `mlx` (Apple Silicon quantized [`ahmadw/YuE2-3B-MLX`](https://huggingface.co/ahmadw/YuE2-3B-MLX)), and `cuda` (NVIDIA `m-a-p/YuE2-3B` + `m-a-p/YuE2-Vae`) |
+| Inference worker | `services/yue2-worker` | Python 3.11+, FastAPI | Wraps `YuE2Pipeline` in three modes: `mock` (no GPU), `mlx` (Apple Silicon quantized [`ahmadw/YuE2-3B-MLX`](https://huggingface.co/ahmadw/YuE2-3B-MLX)), and `cuda` (NVIDIA `m-a-p/YuE2-3B` + `m-a-p/YuE2-Vae`) |
 | Desktop / Web studio | `apps/desktop` | Electron, Vite, React 19, TypeScript, Effect v4 | Studio UI with Effect `Schema` boundary decoding for HTTP/SSE, Canvas waveform player, editable ABC score & chord timeline, version tree, and A/B comparison |
 
 ## Request & Audio Flow
