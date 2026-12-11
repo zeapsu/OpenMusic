@@ -2,18 +2,9 @@
 
 This guide covers the architecture, local development, verification and review process. For what OpenMusic does and how to install it, see [README.md](README.md). Agents and reviewers should also read [AGENTS.md](AGENTS.md) and [REVIEW.md](REVIEW.md).
 
-## Architecture
+## Architecture & configuration
 
-OpenMusic is split into four parts that talk over HTTP. [docs/adr/0001-pilot-stack.md](docs/adr/0001-pilot-stack.md) records why the pilot uses Axum and Electron rather than Zed GPUI or `@effect/ui`. [docs/api-contract.md](docs/api-contract.md) is the wire contract between all parts.
-
-| Part | Location | Stack | Role |
-|---|---|---|---|
-| Core | `crates/openmusic-core` | Rust (edition 2024) | Domain types, ABC parser and validator, symbolic planner (rule-based score edits such as transposition, reharmonization and tempo changes), deterministic 48 kHz stereo WAV synthesizer, waveform peaks |
-| Server | `crates/openmusic-server` | Rust, Axum 0.8, SQLite (`rusqlite`) | REST API under `/api/v1`, SSE job progress, HTTP Range audio streaming, version lineage, and the `InferenceEngine` (`synth` preview or `yue2` worker) |
-| Worker | `services/yue2-worker` | Python 3.10+, FastAPI | Wraps YuE2-3B in three modes: `mock` (no GPU), `mlx` (Apple Silicon, [`ahmadw/YuE2-3B-MLX`](https://huggingface.co/ahmadw/YuE2-3B-MLX)) and `cuda` (NVIDIA, `m-a-p/YuE2-3B` + `m-a-p/YuE2-Vae`). See [its README](services/yue2-worker/README.md). |
-| Studio | `apps/desktop` | Electron, Vite, React 19, TypeScript, Effect v4 | Studio UI. It decodes every API response and SSE event with Effect `Schema`. It runs in a browser or as an Electron app. |
-
-Request flow: the studio calls `openmusic-server`. With `OPENMUSIC_ENGINE=synth` (the default), the server renders audio itself. With `OPENMUSIC_ENGINE=yue2`, it forwards jobs to the worker at `OPENMUSIC_YUE2_URL`.
+See [docs/architecture.md](docs/architecture.md) for the component breakdown, request/audio flow, environment variable reference, and security boundaries, plus [docs/adr/0001-pilot-stack.md](docs/adr/0001-pilot-stack.md) and [docs/api-contract.md](docs/api-contract.md).
 
 ## Development setup
 
@@ -59,45 +50,7 @@ uv run --locked python -m openmusic_yue2_worker --host 127.0.0.1 --port 8790 --m
 OPENMUSIC_ENGINE=yue2 OPENMUSIC_YUE2_URL=http://127.0.0.1:8790 cargo run --bin openmusic-server
 ```
 
-On Apple Silicon, `scripts/dev-mlx.sh` (the `openmusic` command after `scripts/install-macos-app.sh`) runs the MLX worker and the server together. The README covers its options.
-
-### Configuration
-
-`openmusic-server` (`crates/openmusic-server/src/config.rs`):
-
-| Variable | Default | Notes |
-|---|---|---|
-| `OPENMUSIC_HOST` | `127.0.0.1` | Bind address |
-| `OPENMUSIC_PORT` | `8787` | Bind port |
-| `OPENMUSIC_DATA_DIR` | `./data` | SQLite database and audio files |
-| `OPENMUSIC_ENGINE` | `synth` | `synth` or `yue2` |
-| `OPENMUSIC_YUE2_URL` | `http://127.0.0.1:8790` when the engine is `yue2` | HTTP(S) only, no credentials, query or fragment |
-| `OPENMUSIC_ALLOW_REMOTE_YUE2` | unset | `1` allows a non-loopback worker URL |
-| `OPENMUSIC_YUE2_TIMEOUT_SECS` | `900` | 5–3600 |
-| `OPENMUSIC_STATIC_DIR` | unset | Serve a built studio (`apps/desktop/dist`) from the server |
-| `OPENMUSIC_STAGE_DELAY_MS` | `180` | 0–5000; delay between progress stages |
-
-Electron shell (`apps/desktop/electron/config.ts`, `apps/desktop/electron/main.ts`):
-
-| Variable | Notes |
-|---|---|
-| `OPENMUSIC_API_URL` | Server URL, default `http://127.0.0.1:8787`. Must be plain `http` on `127.0.0.1` or `localhost`. Also the Vite proxy target. |
-| `OPENMUSIC_DEV_URL` | Load the renderer from a running Vite dev server instead of the built `dist/` |
-| `OPENMUSIC_AUTO_SPAWN=1` | Start `openmusic-server` as a child process |
-| `OPENMUSIC_AUTO_SPAWN_MLX=1` | Start the MLX worker as a child process; a server started with `OPENMUSIC_AUTO_SPAWN=1` then uses the `yue2` engine |
-| `OPENMUSIC_EPHEMERAL_PORTS=1` | Pick a free server port instead of 8787 |
-| `OPENMUSIC_SERVER_BIN` | Server binary; default `target/release/openmusic-server`, then `target/debug/openmusic-server` |
-| `OPENMUSIC_WORKER_DIR` | Worker directory; default `services/yue2-worker` |
-| `OPENMUSIC_MLX_PYTHON_BIN` | Worker Python; default `services/yue2-worker/.venv/bin/python` |
-| `OPENMUSIC_WORKER_PORT` | Worker port; a free port when unset |
-| `OPENMUSIC_DATA_DIR` | Passed to the spawned server; default `<Electron userData>/data` |
-
-Scripts:
-
-- `scripts/dev-mlx.sh` reads `OPENMUSIC_PORT` (default `8787`), `OPENMUSIC_WORKER_PORT` (default `8790`), `OPENMUSIC_MLX_PYTHON` (default `3.12`) and the `YUE2_MLX_*` variables.
-- `scripts/install-macos-app.sh` reads `OPENMUSIC_APP_DEST` (default `/Applications/OpenMusic.app`; must be an absolute path ending in `/OpenMusic.app`), `OPENMUSIC_BIN_DIR` (default `~/.local/bin`) and `OPENMUSIC_MLX_PYTHON` (default `3.12`).
-
-Worker flags and `YUE2_*` variables are listed in [services/yue2-worker/README.md](services/yue2-worker/README.md).
+On Apple Silicon, `scripts/dev-mlx.sh` (the `openmusic` command after `scripts/install-macos-app.sh`) runs the MLX worker and the server together. All server, Electron, and script environment variables are documented in [docs/architecture.md](docs/architecture.md#configuration-reference).
 
 ## Verification
 

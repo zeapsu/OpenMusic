@@ -153,9 +153,10 @@ The worker has no authentication, so keep it on a private network.
 - **Zero-GPU preview:** a synthesizer for trying the workflows, not a music model.
 - **Scope:** a single-user local studio. There is no multi-user authentication or cloud hosting, and no model weights are bundled.
 
-## Contributing
+## Contributing & architecture
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for architecture, development setup, testing, verification and contribution guidelines.
+- [docs/architecture.md](docs/architecture.md) — system architecture, data flow, configuration reference, and security boundaries
+- [CONTRIBUTING.md](CONTRIBUTING.md) — development setup, testing, verification, and contribution guidelines
 
 ## License
 

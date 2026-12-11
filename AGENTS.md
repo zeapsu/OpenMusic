@@ -4,15 +4,7 @@ OpenMusic is an open-source, Suno-style music generation studio powered by **[Yu
 
 ## Pilot Stack & Architecture
 
-See [docs/adr/0001-pilot-stack.md](docs/adr/0001-pilot-stack.md) for the full decision record (including GPUI and `@effect/ui` comparison) and [docs/api-contract.md](docs/api-contract.md) for the wire contract.
-
-| Layer | Location | Technology | Role |
-|---|---|---|---|
-| Domain & DSP Core | `crates/openmusic-core` | Rust (2024) | Domain types, ABC score parser/validator/chord extractor, deterministic 48 kHz stereo WAV synthesizer, waveform peak generator |
-| Backend Server | `crates/openmusic-server` | Rust + Axum 0.8 + SQLite (`rusqlite`) | REST API, SSE job progress streaming, HTTP Range audio streaming, version lineage, pluggable `InferenceEngine` (`synth` preview & `yue2` remote/local worker) |
-| ML Inference Worker | `services/yue2-worker` | Python 3.10+ + FastAPI | Wraps `YuE2Pipeline` (`m-a-p/YuE2-3B` CUDA + `ahmadw/YuE2-3B-MLX` Apple Silicon MLX `8bit`/`4bit`) and SheetSage2 cover hook; includes `--mode mock` for non-GPU testing |
-| Pilot Studio Desktop/Web | `apps/desktop` | Electron + Vite + React 19 + TypeScript + Effect v4 | Suno-style studio UI, Effect `Schema` API/SSE client, `HTMLAudioElement` + Canvas waveform player, editable ABC score & chord timeline, version tree |
-| Verification & CI | `scripts/`, `.github/workflows/` | Bash, Python, GitHub Actions, Playwright | Layer-1 verify-first script, risk-tier classifier, required CI, automated security & AI review |
+See [docs/architecture.md](docs/architecture.md) for the canonical component breakdown, data flow, and configuration reference, [docs/adr/0001-pilot-stack.md](docs/adr/0001-pilot-stack.md) for the pilot stack rationale, and [docs/api-contract.md](docs/api-contract.md) for the wire contract.
 
 ## Goals & Non-Goals
 
