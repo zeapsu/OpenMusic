@@ -188,4 +188,4 @@ Before merging a significant change, get two independent reviews in fresh contex
 
 ## License
 
-MIT, as declared in [`Cargo.toml`](Cargo.toml).
+MIT. See [LICENSE](LICENSE).

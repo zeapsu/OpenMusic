@@ -159,4 +159,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for architecture, development setup, test
 
 ## License
 
-MIT, as declared in [`Cargo.toml`](Cargo.toml).
+MIT. See [LICENSE](LICENSE).
