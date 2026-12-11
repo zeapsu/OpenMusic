@@ -12,6 +12,10 @@ It supports three workflows:
 
 OpenMusic runs on your own machine and ships no model weights. The YuE2 paths download them on first use.
 
+![OpenMusic Studio showing Create panel, library, ABC score editor, chord progression, version lineage, and A/B waveform player](docs/media/studio-screenshot.png)
+
+*Demo recording (53 s, Synth Preview engine): [docs/media/openmusic-demo.mp4](docs/media/openmusic-demo.mp4)*
+
 ## Requirements
 
 Choose one of three ways to run it:
